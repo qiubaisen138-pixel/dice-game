@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>電力大富翁 3D｜TUE12 I 組 發電廠</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script type="importmap">{"imports":{"three":"/static/vendor/three.module.js"}}</script>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">⚡ 電力大富翁 3D</div>
+    <div class="info">第 <b id="roundNum">–</b> / <b id="roundTotal">30</b> 回合</div>
+    <div class="info">目前：<b id="curName">–</b><span id="curPhase" class="muted"></span></div>
+    <div class="tools" role="toolbar" aria-label="畫面控制">
+      <button id="btnView" type="button">視角：全景斜俯視（點擊切俯視）</button>
+      <button id="btnAuto" type="button" aria-pressed="true">自動運鏡：開</button>
+      <button id="btnSkip" type="button">跳過動畫</button>
+      <button id="btnLow" type="button" aria-pressed="false">低效能模式：關</button>
+      <button id="btnRules" type="button">規則／版本說明</button>
+      <button id="btnNew" type="button">重新設定</button>
+    </div>
+  </header>
+
+  <aside id="left" aria-label="玩家狀態">
+    <h2>玩家</h2>
+    <ul id="players"></ul>
+  </aside>
+
+  <main id="stage">
+    <div id="canvasWrap"></div>
+    <div id="toast" role="alert" aria-live="assertive"></div>
+    <div id="diceText" class="dice-text" aria-live="polite"></div>
+  </main>
+
+  <aside id="right" aria-label="電網、天氣與帳目">
+    <h2>藍綠電網圖</h2>
+    <svg id="gridSvg" viewBox="0 0 280 200" role="group" aria-label="電廠電網圖，可點選電廠"></svg>
+    <div id="plantDetail" class="detail" aria-live="polite"></div>
+    <table class="ptable">
+      <caption class="sr">電廠一覽</caption>
+      <thead><tr><th>電廠</th><th>建置費</th><th>收益</th><th>持有者</th></tr></thead>
+      <tbody id="plantTable"></tbody>
+    </table>
+    <h2>天氣面板</h2>
+    <div id="weatherList"></div>
+    <h2>碳稅與帳目</h2>
+    <p id="taxInfo" class="small"></p>
+    <ul id="ledgerList" class="ledger"></ul>
+  </aside>
+
+  <section id="bottom" aria-label="操作與紀錄">
+    <div id="status" class="status" role="status" aria-live="polite">載入中…</div>
+    <div id="actions" class="actions"></div>
+    <ul id="logList" class="log" aria-label="事件紀錄"></ul>
+  </section>
+</div>
+
+<!-- 開局設定 -->
+<dialog id="setupDlg" aria-labelledby="setupTitle">
+  <h2 id="setupTitle">⚡ 電力大富翁：開局設定</h2>
+  <p class="small">2～5 位玩家同機輪流；雙骰、30 回合，以八種電廠經營電力。此遊戲沒有隱藏資訊，因此不需要交棒遮罩。</p>
+  <label>玩家人數
+    <select id="playerCount"><option>2</option><option>3</option><option>4</option><option>5</option></select>
+  </label>
+  <div id="nameInputs"></div>
+  <fieldset>
+    <legend>規則配置（來源未指定的項目）</legend>
+    <label>起始電力
+      <select id="startPower">
+        <option value="0" selected>0（與原程式一致，預設）</option>
+        <option value="100">100（測試配置：較容易買電廠）</option>
+      </select>
+    </label>
+    <label class="inline"><input type="checkbox" id="buyFailSkip"> 買不起電廠也停一回合（較早版本行為）</label>
+  </fieldset>
+  <p id="setupErr" class="err" role="alert"></p>
+  <div class="dlg-actions"><button id="btnStart" class="primary" type="button">開始遊戲</button></div>
+</dialog>
+
+<!-- 規則與版本說明 -->
+<dialog id="rulesDlg" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">規則與版本說明</h2>
+  <p id="verNote" class="small"></p>
+  <h3>基本規則</h3>
+  <ul class="small">
+    <li>2～5 人，依開局擲雙骰總和由大到小決定順序；每人每回合擲兩顆骰子並移動總和步數，共 30 回合。</li>
+    <li>空格：電力 +10／+20／−10／−20；電廠格：無主可購買、自己的電廠發電；途經自己的電廠也會發電。</li>
+    <li>天氣：晴天（太陽能 ×2）、陰天（太陽能 ×0）、背風（風力 ×0）、季風（風力或洋流 ×2），只在「下一次符合的收益」生效一次。</li>
+    <li>地震：核能與火力失去所有權；颱風：風力與太陽能失去所有權。碳稅：火力電廠擁有者支付 50。</li>
+    <li>捐贈：電力最低的兩位其他玩家各 +20。交換：與另一位玩家交換位置。自選：下次可選第一顆、第二顆或總和，只用一次。</li>
+    <li>停車場：下回合不能移動。入獄：移到監獄並隨機失去一座自己的電廠。碳稅電力不足時不扣除並停一回合；支付後剩餘電力低於 50 也停一回合。捐贈後自身電力低於 40 則停一回合。</li>
+    <li>30 回合後電力最高者獲勝，同分共同獲勝。</li>
+  </ul>
+  <h3>操作</h3>
+  <p class="small">按鈕、滑鼠、觸控皆可操作。鍵盤：空白／Enter 擲骰、1～5 選擇選項、Y／N 購買或不買、V 切視角、C 切自動運鏡、S 跳過動畫；雙擊 3D 畫面也可跳過。</p>
+  <h3>版本與待確認事項</h3>
+  <ul id="rulesNotes" class="small"></ul>
+  <div class="dlg-actions"><button class="primary" type="button" data-close>關閉</button></div>
+</dialog>
+
+<!-- 結算 -->
+<dialog id="rankDlg" aria-labelledby="rankTitle">
+  <h2 id="rankTitle">遊戲結束</h2>
+  <ol id="rankList" class="rank"></ol>
+  <div class="dlg-actions">
+    <button type="button" data-close>查看終局棋面</button>
+    <button id="btnRankRestart" class="primary" type="button">再玩一局（相同設定）</button>
+  </div>
+</dialog>
+
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
