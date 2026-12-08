@@ -81,7 +81,7 @@ RULES_NOTES = [
     "棋盤：原資料只有 43 格，已在第 20 格補上「電力 -10」使四角落對齊 44 格（待組員確認）。",
     "買不起電廠：預設不罰停（與 improved 版一致）；可在開局勾選「買不起也停一回合」還原較早版本行為。",
     "回合：全部玩家各行動一次為一回合，共 30 回合；經過起點不給電力。",
-    "發電：經過自己電廠與停留都會收益，天氣效果只在下一次符合的收益消耗一次。",
+    "發電：經過自己電廠與停留都會收益；天氣為全體玩家共用，由任何玩家下一次符合的收益消耗一次，同類新天氣覆蓋舊效果（與原程式「天氣屬於玩家」不同）。",
     "同分：順序擲骰同分、捐贈最低者同分，均依入座順序（穩定排序）；最高電力同分者共同獲勝。",
     "捐贈：原程式為「電力最低兩位其他玩家各 +20」，擲到的人不需支付；依 V1.0 規格，捐贈後觸發者電力低於 40 則下一回合不能移動。",
     "碳稅：火力電廠持有人支付 50；電力不足時不扣並停一回合；依 V1.0 規格，支付後剩餘電力低於 50 也停一回合。",
@@ -105,7 +105,7 @@ class Player:
     position: int = 0
     skip_turn: bool = False
     custom_move: bool = False
-    effects: dict = field(default_factory=dict)
+    effects: dict = field(default_factory=dict)  # 已停用：天氣改由 PowerGame.weather_effects 全域管理
 
 
 @dataclass
@@ -139,6 +139,8 @@ class PowerGame:
         self.plants = {n: Plant(n, p, inc) for n, (p, inc) in PLANT_DATA.items()}
         self.plant_tile = {t["name"]: t["index"] for t in self.board if t["type"] == "plant"}
         self.players = [Player(i, n, power=start_power) for i, n in enumerate(names)]
+        # 全體玩家共用的待生效天氣；依電廠類型保存，最新效果覆蓋同類舊效果。
+        self.weather_effects = {}
 
         self.version = 0
         self.round = 1
@@ -405,24 +407,16 @@ class PowerGame:
         if plant.owner != p.id:
             return
         mult, weather = 1, None
-        if name == "太陽能":
-            eff = p.effects.pop("太陽能", None)
+        if name in ("太陽能", "風力"):
+            eff = self.weather_effects.pop(name, None)
             if eff == "double":
-                mult, weather = 2, "晴天"
+                mult, weather = 2, "晴天" if name == "太陽能" else "季風"
             elif eff == "zero":
-                mult, weather = 0, "陰天"
-        elif name == "風力":
-            eff = p.effects.pop("風力", None)
-            if eff == "double":
-                mult, weather = 2, "風力加倍"
-            elif eff == "zero":
-                mult, weather = 0, "背風"
-            elif p.effects.get("風力或洋流") == "double":
-                p.effects.pop("風力或洋流")
-                mult, weather = 2, "季風"
-        elif name == "洋流":
-            if p.effects.get("風力或洋流") == "double":
-                p.effects.pop("風力或洋流")
+                mult, weather = 0, "陰天" if name == "太陽能" else "背風"
+        if name in ("風力", "洋流") and mult == 1:
+            # 季風是風力／洋流共用的一次性效果，由任何玩家先觸發符合電廠收益者消耗。
+            if self.weather_effects.get("風力或洋流") == "double":
+                self.weather_effects.pop("風力或洋流", None)
                 mult, weather = 2, "季風"
         amount = plant.income * mult
         self._emit("income", player=p.id, plant=name, base=plant.income, mult=mult,
@@ -432,16 +426,19 @@ class PowerGame:
 
     def _handle_weather(self, p, name):
         if name == "晴天":
-            p.effects["太陽能"] = "double"
+            self.weather_effects["太陽能"] = "double"
             plants = ["太陽能"]
         elif name == "陰天":
-            p.effects["太陽能"] = "zero"
+            self.weather_effects["太陽能"] = "zero"
             plants = ["太陽能"]
         elif name == "背風":
-            p.effects["風力"] = "zero"
+            # 背風只影響風力；覆蓋先前季風在風力上的待生效效果。
+            self.weather_effects.pop("風力或洋流", None)
+            self.weather_effects["風力"] = "zero"
             plants = ["風力"]
-        else:  # 季風
-            p.effects["風力或洋流"] = "double"
+        else:  # 季風：風力或洋流任一先發電者消耗一次
+            self.weather_effects.pop("風力", None)
+            self.weather_effects["風力或洋流"] = "double"
             plants = ["風力", "洋流"]
         self._emit("weather_set", player=p.id, weather=name, plants=plants,
                    text=f"{name}：{WEATHER_TEXT[name]}")
@@ -507,8 +504,7 @@ class PowerGame:
             players.append({
                 "id": p.id, "name": p.name, "power": p.power, "position": p.position,
                 "skip_turn": p.skip_turn, "custom_move": p.custom_move,
-                "effects": [{"key": k, "value": v, "text": _effect_text(k, v)}
-                            for k, v in p.effects.items()],
+                "effects": [],
                 "plants": self._owned(p.id), **PLAYER_STYLE[p.id],
             })
         return {
@@ -516,6 +512,8 @@ class PowerGame:
             "phase": self.phase, "round": min(self.round, TOTAL_ROUNDS),
             "total_rounds": TOTAL_ROUNDS, "current": self.current,
             "players": players,
+            "weather_effects": [{"key": k, "value": v, "text": _effect_text(k, v)}
+                                for k, v in self.weather_effects.items()],
             "plants": [{"name": n, "price": pl.price, "income": pl.income,
                         "owner": pl.owner, "tile": self.plant_tile[n]}
                        for n, pl in self.plants.items()],

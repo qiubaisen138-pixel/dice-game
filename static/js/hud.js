@@ -134,13 +134,11 @@ export class Hud {
   }
 
   renderWeather(s) {
-    const rows = s.players.map((p) => {
-      const eff = p.effects.length
-        ? p.effects.map((e) => `<li>${esc(e.text)}</li>`).join('')
-        : '<li class="muted">無待生效天氣</li>';
-      return `<div class="wrow"><span style="color:${p.color}">${p.symbol}</span> <strong>${esc(p.name)}</strong><ul>${eff}</ul></div>`;
-    }).join('');
-    this.els.weather.innerHTML = rows;
+    const effects = s.weather_effects || [];
+    const rows = effects.length
+      ? effects.map((e) => `<li>${esc(e.text)}</li>`).join('')
+      : '<li class="muted">目前沒有待生效天氣（全體玩家共用）</li>';
+    this.els.weather.innerHTML = `<div class="wrow"><strong>全體共用天氣</strong><ul>${rows}</ul></div>`;
     const fire = s.plants.find((p) => p.name === '火力');
     const o = fire.owner != null ? s.players[fire.owner] : null;
     this.els.tax.innerHTML = `碳稅格：<b>火力電廠</b>擁有者支付 <b>${s.carbon_tax}</b> 電力（目前：${o ? esc(o.name) : '無人擁有，免繳'}）。電力不足時不扣、下回合停一次；支付後剩餘低於 50 也停一次。`;

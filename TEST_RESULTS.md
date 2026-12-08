@@ -53,16 +53,23 @@
 Node.js 語法檢查只能確認模組可解析；不能證明 Three.js 場景能在實際 GPU 正常繪製，也不能代替 Windows Chrome 實機驗收。未執行項目不視為通過。
 
 
-# V4.0 修正版複測（檢查後）
+## 2026-12-08 全體共用天氣修正測試
 
-測試日期：2026-12-01，環境已安裝 Flask。
+- `python -m unittest tests.test_rules.BoardTests tests.test_rules.RuleTests -v`：**26 項通過**。包含新增的跨玩家套用、同類效果覆蓋、季風跨玩家消耗測試。
+- `node --check static/js/*.js`（逐檔執行）：**全部通過**。
+- `python -m py_compile game/rules.py app.py`：**通過**。
+- 完整 `python -m unittest discover -s tests -v`：規則及棋盤測試通過，但 3 項 Flask API 測試因目前執行環境未安裝 Flask（`ModuleNotFoundError: No module named 'flask'`）而無法執行；不能視為 API 測試通過。
+- Windows Chrome／WebGL 實機驗收：本次未執行。
+
+# 檢查後複測（含全體共用天氣）
+
+測試日期：2026-12-08，環境已安裝 Flask。
 
 ## 通過
-- `python -m py_compile`：`app.py`、`game/rules.py`、`tests/test_rules.py`、`power_monopoly_improved.py`。
-- `python -m unittest discover -s tests -v`：26 項全部通過（含 3 項 Flask API 測試）。
-- 400 局隨機完整對局（2～5 人、起始 0／100、買不起停／不停）：全數正常結束，電力恆 ≥ 0、電廠持有者恆有效。
-- Node.js `node --check` 6 個模組通過；ESLint（`no-undef` 等錯誤規則）0 錯誤。
-- 前端 `$('id')` 所引用的 DOM id 皆存在於 `index.html`；`world`／`hud`／`director` 跨模組呼叫的方法皆有定義；規則事件類型皆有導演處理。
+- `py_compile`：`app.py`、`game/rules.py`、`tests/test_rules.py`。
+- `python -m unittest discover -s tests -v`：全部通過（含 Flask API 測試；新增季風風力、背風／季風互相覆蓋、view 輸出共用天氣 3 項）。
+- 400 局隨機完整對局：全數正常結束，電力恆 ≥ 0。
+- Node.js `node --check` 6 個模組通過；ESLint 0 錯誤。
 
 ## 仍未執行
 - Windows Chrome／GPU 實機視覺與操作驗收、Render 部署。

@@ -80,11 +80,11 @@ class RuleTests(unittest.TestCase):
         g.plants["太陽能"].owner = 0
         p = g.players[0]
         g.current = 0
-        p.effects["太陽能"] = "double"
+        g.weather_effects["太陽能"] = "double"
         p.position = idx("太陽能") - 3
         g.apply({"type": "roll", "dice": [1, 2]})
         self.assertEqual(p.power, 140)               # 70 × 2
-        self.assertNotIn("太陽能", p.effects)
+        self.assertNotIn("太陽能", g.weather_effects)
         # 下一次沒有加倍
         g.current = 0
         g.phase = "roll"
@@ -96,11 +96,62 @@ class RuleTests(unittest.TestCase):
         g = new_game()
         g.plants["洋流"].owner = 0
         p = g.players[0]
-        p.effects["風力或洋流"] = "double"
+        g.weather_effects["風力或洋流"] = "double"
         p.position = idx("洋流") - 2
         g.apply({"type": "roll", "dice": [1, 1]})
         self.assertEqual(p.power, 60)                # 30 × 2
-        self.assertNotIn("風力或洋流", p.effects)
+        self.assertNotIn("風力或洋流", g.weather_effects)
+
+
+    def test_weather_is_shared_between_players(self):
+        g = new_game(2)
+        g.plants["太陽能"].owner = 1
+        g._handle_weather(g.players[0], "晴天")
+        self.assertEqual(g.weather_effects.get("太陽能"), "double")
+        g._gain_plant_power(g.players[1], "太陽能", "經過")
+        self.assertEqual(g.players[1].power, 140)
+        self.assertNotIn("太陽能", g.weather_effects)
+
+    def test_new_weather_overwrites_same_plant_globally(self):
+        g = new_game(2)
+        g._handle_weather(g.players[0], "晴天")
+        g._handle_weather(g.players[1], "陰天")
+        self.assertEqual(g.weather_effects.get("太陽能"), "zero")
+        g.plants["太陽能"].owner = 0
+        g._gain_plant_power(g.players[0], "太陽能", "停留")
+        self.assertEqual(g.players[0].power, 0)
+        self.assertNotIn("太陽能", g.weather_effects)
+
+    def test_monsoon_is_shared_and_consumed_by_first_matching_player(self):
+        g = new_game(2)
+        g.plants["洋流"].owner = 1
+        g._handle_weather(g.players[0], "季風")
+        g._gain_plant_power(g.players[1], "洋流", "經過")
+        self.assertEqual(g.players[1].power, 60)
+        self.assertNotIn("風力或洋流", g.weather_effects)
+
+    def test_monsoon_doubles_wind_and_is_consumed(self):
+        g = new_game(2)
+        g.plants["風力"].owner = 0
+        g._handle_weather(g.players[1], "季風")
+        g._gain_plant_power(g.players[0], "風力", "停留")
+        self.assertEqual(g.players[0].power, 120)    # 60 × 2
+        self.assertNotIn("風力或洋流", g.weather_effects)
+
+    def test_leeward_and_monsoon_override_each_other_on_wind(self):
+        g = new_game(2)
+        g._handle_weather(g.players[0], "季風")
+        g._handle_weather(g.players[1], "背風")
+        self.assertEqual(g.weather_effects, {"風力": "zero"})
+        g._handle_weather(g.players[0], "季風")
+        self.assertEqual(g.weather_effects, {"風力或洋流": "double"})
+
+    def test_view_exposes_shared_weather(self):
+        g = new_game(2)
+        g._handle_weather(g.players[0], "晴天")
+        v = g.view()
+        self.assertEqual([e["key"] for e in v["weather_effects"]], ["太陽能"])
+        self.assertTrue(all(p["effects"] == [] for p in v["players"]))
 
     def test_pass_through_plant_pays_income(self):
         g = new_game()

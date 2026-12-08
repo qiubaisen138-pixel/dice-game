@@ -156,8 +156,8 @@ if TEST_MODE:
             for k in ("position", "power", "skip_turn", "custom_move"):
                 if k in p:
                     setattr(pl, k, p[k])
-            if "effects" in p:
-                pl.effects = p["effects"]
+        if "weather_effects" in d:
+            g.weather_effects = dict(d["weather_effects"])
         for name, owner in d.get("plants", {}).items():
             g.plants[name].owner = owner
         for k in ("round", "current"):

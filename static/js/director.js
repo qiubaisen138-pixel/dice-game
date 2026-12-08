@@ -124,16 +124,24 @@ export class Director {
         w.pulseTile(tile, '#7dd3fc');
         h.log(`${name(ev.player)} 的${ev.plant}電廠發電：基本值 ${ev.base} × 天氣 ${ev.mult}（${ev.weather || '無天氣效果'}）= ${ev.amount}`, 'gain');
         if (ev.weather) {
-          const eff = live.players[ev.player].effects;
-          const i = eff.findIndex((e) => e.text.includes(ev.weather));
-          if (i >= 0) eff.splice(i, 1);
+          // 發電事件的待生效天氣已由後端全域狀態消耗；refresh() 會同步最新狀態。
+          live.weather_effects = live.weather_effects || [];
+          const usedKey = { 晴天: '太陽能', 陰天: '太陽能', 背風: '風力', 季風: '風力或洋流' }[ev.weather] || null;
+          if (usedKey) live.weather_effects = live.weather_effects.filter((e) => e.key !== usedKey);
         }
         refresh();
         await this.sleep(0.4);
         break;
       }
       case 'weather_set': {
-        live.players[ev.player].effects.push({ text: ev.text });
+        // 天氣狀態由伺服器 view.weather_effects 統一管理，所有玩家共用。
+        live.weather_effects = live.weather_effects || [];
+        const targetKeys = ev.weather === '晴天' || ev.weather === '陰天' ? ['太陽能'] : ev.weather === '背風' ? ['風力', '風力或洋流'] : ['風力', '風力或洋流'];
+        live.weather_effects = live.weather_effects.filter((e) => !targetKeys.some((k) => e.key === k));
+        const labels = { 晴天: '下次太陽能收益 ×2（晴天）', 陰天: '下次太陽能收益 ×0（陰天）', 背風: '下次風力收益 ×0（背風）', 季風: '下次風力或洋流收益 ×2（季風）' };
+        const key = ev.weather === '晴天' || ev.weather === '陰天' ? '太陽能' : ev.weather === '季風' ? '風力或洋流' : '風力';
+        const value = ev.weather === '晴天' || ev.weather === '季風' ? 'double' : 'zero';
+        live.weather_effects.push({ key, value, text: labels[ev.weather] || ev.text });
         h.log(ev.text, 'info');
         refresh();
         if (this.auto && !w.fast && ev.plants?.length) {

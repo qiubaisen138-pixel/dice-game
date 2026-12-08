@@ -70,6 +70,29 @@
 
 **V4.0 本次程式修改及可執行的自動檢查已完成；瀏覽器實機驗收仍待 Windows 環境。依使用者要求，本階段到此停止，不自行進入其他階段，等待指示。**
 
+
+## V4.0 後續修正：全體共用天氣（2026-12-08）
+
+### 完成內容
+- 天氣狀態由 `PowerGame.weather_effects` 統一管理，不再綁定觸發事件的玩家。
+- 任一玩家觸發天氣後，所有玩家的符合條件電廠都會受到影響。
+- 同一電廠類型的新天氣效果會覆蓋舊效果；晴天／陰天互相覆蓋，季風／背風對風力的效果互相覆蓋。
+- 季風仍維持「風力或洋流其中一種」先發電即消耗一次的規則。
+- 天氣面板改為顯示單一「全體共用天氣」清單。
+- 新增跨玩家天氣套用、覆蓋及消耗測試。
+
+### 修改檔案
+- `game/rules.py`
+- `static/js/hud.js`
+- `static/js/director.js`
+- `tests/test_rules.py`
+- `PROGRESS.md`
+- `TEST_RESULTS.md`
+
+### 驗證
+- 以 `python -m unittest discover -s tests -v` 執行規則測試；結果見 `TEST_RESULTS.md`。
+- JavaScript 語法檢查結果見 `TEST_RESULTS.md`。
+
 ## 檢查後修正紀錄
 
-已修正 Procfile 字面 `\n`、`.bat` 檔名亂碼與 BOM／換行、app.py 鎖定範圍、玩家名稱輸入注入、scene.js 未使用程式碼與影格上限未生效、規則說明缺漏。Flask 已安裝，完整 26 項測試通過。詳見 README 末段與 TEST_RESULTS.md。瀏覽器實機驗收仍待 Windows Chrome。
+修正 Procfile、`.bat` 檔名／BOM／換行、app.py 鎖定與測試端點、共用天氣動畫鍵值、名稱輸入注入、scene.js 未使用程式碼與規則說明缺漏；新增 3 項天氣測試。詳見 README 末段與 TEST_RESULTS.md。
