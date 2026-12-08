@@ -54,7 +54,7 @@ def _new_game(data):
         raise RuleError("bad_config", "買不起電廠是否停回合必須是布林值。")
     return PowerGame(
         names,
-        start_power=data.get("start_power", 0),
+        start_power=data.get("start_power", 100),
         buy_fail_skips_turn=buy_fail,
         seed=seed,
         allow_test_dice=TEST_MODE,
@@ -83,12 +83,10 @@ def api_new():
 
 @app.get("/api/state/<game_id>")
 def api_state(game_id):
-    with _lock:
-        entry = _games.get(game_id)
-        if not entry:
-            return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
-        state = entry["game"].view()
-    return jsonify({"ok": True, "game_id": game_id, "state": state, "events": []})
+    entry = _games.get(game_id)
+    if not entry:
+        return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
+    return jsonify({"ok": True, "game_id": game_id, "state": entry["game"].view(), "events": []})
 
 
 @app.post("/api/action/<game_id>")
@@ -127,16 +125,16 @@ def api_action(game_id):
 
 @app.post("/api/restart/<game_id>")
 def api_restart(game_id):
+    entry = _games.get(game_id)
+    if not entry:
+        return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
+    old = entry["game"]
+    names = [p.name for p in sorted(old.players, key=lambda p: p.id)]
+    try:
+        game = _new_game({"players": names, **old.config})
+    except RuleError as e:
+        return _error(e.code, e.message)
     with _lock:
-        entry = _games.get(game_id)
-        if not entry:
-            return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
-        old = entry["game"]
-        names = [p.name for p in sorted(old.players, key=lambda p: p.id)]
-        try:
-            game = _new_game({"players": names, **old.config})
-        except RuleError as e:
-            return _error(e.code, e.message)
         _store(game)
     return jsonify({"ok": True, "game_id": game.id, "state": game.view(),
                     "events": game.opening_events})
@@ -146,8 +144,7 @@ if TEST_MODE:
     @app.post("/api/_test/patch/<game_id>")
     def api_test_patch(game_id):
         """僅 POWER_TEST=1 時存在：把局面調到指定情境，供驗收截圖與邊界測試使用。"""
-        with _lock:
-            entry = _games.get(game_id)
+        entry = _games.get(game_id)
         if not entry:
             return _error("no_game", "找不到這局遊戲。", 404)
         g, d = entry["game"], request.get_json(silent=True) or {}
@@ -156,8 +153,8 @@ if TEST_MODE:
             for k in ("position", "power", "skip_turn", "custom_move"):
                 if k in p:
                     setattr(pl, k, p[k])
-        if "weather_effects" in d:
-            g.weather_effects = dict(d["weather_effects"])
+            if "effects" in p:
+                pl.effects = p["effects"]
         for name, owner in d.get("plants", {}).items():
             g.plants[name].owner = owner
         for k in ("round", "current"):

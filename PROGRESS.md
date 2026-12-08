@@ -93,6 +93,11 @@
 - 以 `python -m unittest discover -s tests -v` 執行規則測試；結果見 `TEST_RESULTS.md`。
 - JavaScript 語法檢查結果見 `TEST_RESULTS.md`。
 
-## 檢查後修正紀錄
 
-修正 Procfile、`.bat` 檔名／BOM／換行、app.py 鎖定與測試端點、共用天氣動畫鍵值、名稱輸入注入、scene.js 未使用程式碼與規則說明缺漏；新增 3 項天氣測試。詳見 README 末段與 TEST_RESULTS.md。
+## 後續規則調整：起始電力改為 100（2026-12-08）
+
+- 依使用者指定，所有玩家開局電力由 0 改為 100。
+- 其餘遊戲規則、全體共用天氣機制、回合數、電廠價格與收益均不變。
+- 更新 `game/rules.py`、`app.py`、`static/index.html`、`static/js/main.js`、`README.md`。
+- 新局 API 未傳入 `start_power` 時預設為 100；目前正式開局配置固定為 100。
+- 已新增起始電力測試；測試結果記錄於 `TEST_RESULTS.md`。

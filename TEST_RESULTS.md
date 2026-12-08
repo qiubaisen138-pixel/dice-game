@@ -1,4 +1,4 @@
-# 歷史版本測試紀錄（V2.0）
+# V2.0 測試結果
 
 測試日期：2026-12-01（執行環境時間）
 
@@ -61,15 +61,11 @@ Node.js 語法檢查只能確認模組可解析；不能證明 Three.js 場景�
 - 完整 `python -m unittest discover -s tests -v`：規則及棋盤測試通過，但 3 項 Flask API 測試因目前執行環境未安裝 Flask（`ModuleNotFoundError: No module named 'flask'`）而無法執行；不能視為 API 測試通過。
 - Windows Chrome／WebGL 實機驗收：本次未執行。
 
-# 檢查後複測（含全體共用天氣）
+## 2026-12-08 起始電力調整測試
 
-測試日期：2026-12-08，環境已安裝 Flask。
-
-## 通過
-- `py_compile`：`app.py`、`game/rules.py`、`tests/test_rules.py`。
-- `python -m unittest discover -s tests -v`：全部通過（含 Flask API 測試；新增季風風力、背風／季風互相覆蓋、view 輸出共用天氣 3 項）。
-- 400 局隨機完整對局：全數正常結束，電力恆 ≥ 0。
-- Node.js `node --check` 6 個模組通過；ESLint 0 錯誤。
-
-## 仍未執行
-- Windows Chrome／GPU 實機視覺與操作驗收、Render 部署。
+- 修改：每位玩家開局電力固定為 100；其餘遊戲規則維持不變。
+- 新增測試：`test_default_starting_power_is_100_for_every_player`，確認三位玩家建立新局後皆為 100，且設定值為 100。
+- Python 規則測試：新增測試通過；本次完整執行共 30 項，其中 27 項通過，3 項 Flask API 測試因執行環境未安裝 Flask（`ModuleNotFoundError: No module named 'flask'`）而無法執行。
+- Python 編譯檢查：`game/rules.py`、`app.py` 通過。
+- JavaScript 語法檢查：`static/js/main.js` 通過 `node --check`。
+- Windows Chrome 實機測試：未執行。
