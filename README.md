@@ -120,7 +120,7 @@
 
 - 正式預設：起始電力 100、買不起電廠不罰停。
 - 起始電力固定為 100，所有玩家相同；不提供其他起始電力選項。
-- UI 可勾選「買不起電廠也停一回合」，用於測試早期行為，不作為預設。
+- 「買不起電廠也停一回合」目前只保留為伺服器參數 `buy_fail_skips_turn`（預設關閉），畫面上沒有此選項。
 - 固定骰序只在 `POWER_TEST=1` 測試模式開啟；一般遊玩仍使用隨機骰子。
 
 ## 6. Render 部署
@@ -129,8 +129,8 @@
 
 - Runtime：Python
 - Build Command：`pip install -r requirements.txt`
-- Start Command：`gunicorn app:app`
-- Root Directory：若將整個 ZIP 解壓後直接連接 Git，請設為 `3d-web`；若已把此資料夾內容放在儲存庫根目錄，則留白。
+- Start Command：`gunicorn app:app --workers 1 --threads 8 --timeout 120`（與 `Procfile` 相同；遊戲狀態存在記憶體，必須維持 1 個 worker）
+- Root Directory：若將整個 ZIP 解壓後直接連接 Git，請設為解壓後的專案資料夾（`dice-game-main`）；若已把此資料夾內容放在儲存庫根目錄，則留白。
 
 本專案遊戲狀態目前存放在 Flask 程序記憶體中。Render 若重啟或擴增多個執行個體，進行中的遊戲不保證保留或跨執行個體同步；正式多人網路版需另加共享資料庫。本版定位為同機遊玩與單一 Web Service 執行個體。
 
@@ -197,7 +197,7 @@ Three.js 以本資料夾 `three.LICENSE` 所附授權條款使用；本專案未
 Windows 本機啟動方式與 V1.0 相同：
 
 1. 安裝 Python 及專案依賴：`python -m pip install -r requirements.txt`
-2. 在 `3d-web` 目錄執行 `python app.py`，或使用 `launch_game.bat`。
+2. 在專案資料夾執行 `python app.py`，或雙擊 `啟動遊戲.bat`（檔名若被解壓縮軟體弄成亂碼，改用 `launch_game.bat`）。
 3. 使用 Google Chrome 開啟 `http://127.0.0.1:5000`。
 
 V2.0 測試狀態與尚未完成項目請見 `PROGRESS.md`。目前已完成 Python 語法檢查、23 項規則測試及 6 個 JavaScript 模組語法檢查；Flask API 與 Windows Chrome 實機測試尚未完成。
@@ -250,3 +250,15 @@ Get-ChildItem static/js/*.js | ForEach-Object { node --check $_.FullName }
 
 ### 天氣效果（全體玩家共用）
 天氣效果由整場遊戲共用，不屬於觸發天氣的個別玩家。任一玩家觸發天氣後，所有玩家符合條件的電廠都會套用該效果。同一電廠類型的新天氣會覆蓋舊效果；符合條件的電廠由任何玩家先發電時，都會消耗相應的一次性效果。季風仍是風力或洋流其中一種先發電即消耗。
+
+
+## 12. 檔案檢查與修正紀錄
+
+- `Procfile`：原內容結尾是字面的 `\n`（反斜線加 n），gunicorn 會把 `app:app\n` 當成模組名稱而啟動失敗；已改為正確換行，並固定 1 個 worker、8 個執行緒。
+- `launch_game.bat`：移除 UTF-8 BOM（會讓第一行 `@echo off` 變成無法辨識的指令）、改為 CRLF、改用 `.venv` 並支援 `py`／`python` 自動偵測；與 `啟動遊戲.bat`、`測試遊戲.bat` 一致。
+- 刪除兩個檔名亂碼的 `.bat`（內容與 `啟動遊戲.bat`、`測試遊戲.bat` 重複，是壓縮時編碼錯誤產生的複本）。
+- 起始電力：原本 `rules.py` 預設 0、接受 0 或 100、規則說明仍寫「預設 0」，與 README 的「固定 100」矛盾；現統一為固定 100（`START_POWER`），其他值會被拒絕，規則說明同步更新。
+- 玩家名稱：伺服器端新增 12 字上限（前端原本就有）。
+- `app.py`：`/api/state`、`/api/restart`、測試端點改為在鎖內讀取遊戲狀態，避免與進行中的動作同時存取。
+- `main.js`：規則視窗的「買不起電廠是否停回合」改為依實際設定顯示，不再寫死。
+- 測試：新增 5 項（起始電力 100、拒絕其他起始電力、名稱長度、狀態端點、開局 API 拒絕非 100 起始電力），共 37 項。

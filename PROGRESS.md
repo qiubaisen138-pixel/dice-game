@@ -101,3 +101,13 @@
 - 更新 `game/rules.py`、`app.py`、`static/index.html`、`static/js/main.js`、`README.md`。
 - 新局 API 未傳入 `start_power` 時預設為 100；目前正式開局配置固定為 100。
 - 已新增起始電力測試；測試結果記錄於 `TEST_RESULTS.md`。
+
+
+## 檔案檢查與修正（2026-12-15）
+
+- 修正 `Procfile`（字面 `\n` 導致 gunicorn 啟動失敗）、`launch_game.bat`（BOM、LF、全域 pip）。
+- 刪除兩個亂碼檔名的重複 `.bat`。
+- 統一起始電力為固定 100（`game/rules.py` 的 `START_POWER`），修正過時的規則說明文字。
+- `app.py` 讀取遊戲狀態時加鎖；伺服器端新增玩家名稱 12 字上限。
+- `static/js/main.js` 規則視窗的買不起電廠說明改為依設定顯示。
+- 新增 5 項測試。細節見 `README.md` 第 12 節。

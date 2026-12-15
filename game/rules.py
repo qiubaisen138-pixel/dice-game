@@ -1,4 +1,4 @@
-"""電力大富翁 規則核心。
+"""發電廠 規則核心。
 
 由 power_monopoly_improved.py 抽出：所有 input()/print() 改成「決策階段」與「事件清單」，
 讓 Flask 成為唯一的權威狀態來源，前端只負責呈現事件。
@@ -19,6 +19,7 @@ TOTAL_ROUNDS = 30
 MIN_PLAYERS, MAX_PLAYERS = 2, 5
 CARBON_TAX = 50
 DONATION = 20
+START_POWER = 100  # 所有玩家開局電力（固定值）
 
 # 八種電廠：價格與收益集中設定（名稱: (建置費, 收益)）
 PLANT_DATA = {
@@ -77,9 +78,9 @@ PLAYER_STYLE = [
 
 RULES_NOTES = [
     "規則來源：power_monopoly_improved.py（第二週程式）。尚未能對照期中報告 PDF 與學習單，差異見 README「規則差異」。",
-    "起始電力：來源未指定。預設 0（與程式一致）；開局可改用「測試配置：起始 100」，此配置會顯示在畫面上。",
+    "起始電力：依使用者指定，所有玩家開局固定為 100（原程式為 0）。",
     "棋盤：原資料只有 43 格，已在第 20 格補上「電力 -10」使四角落對齊 44 格（待組員確認）。",
-    "買不起電廠：預設不罰停（與 improved 版一致）；可在開局勾選「買不起也停一回合」還原較早版本行為。",
+    "買不起電廠：不罰停（與 improved 版一致）；伺服器保留 buy_fail_skips_turn 參數可還原較早版本行為，但目前畫面未提供此選項。",
     "回合：全部玩家各行動一次為一回合，共 30 回合；經過起點不給電力。",
     "發電：經過自己電廠與停留都會收益；天氣為全體玩家共用，由任何玩家下一次符合的收益消耗一次，同類新天氣覆蓋舊效果（與原程式「天氣屬於玩家」不同）。",
     "同分：順序擲骰同分、捐贈最低者同分，均依入座順序（穩定排序）；最高電力同分者共同獲勝。",
@@ -117,16 +118,18 @@ class Plant:
 
 
 class PowerGame:
-    def __init__(self, names, start_power=0, buy_fail_skips_turn=False,
+    def __init__(self, names, start_power=START_POWER, buy_fail_skips_turn=False,
                  seed=None, allow_test_dice=False):
         names = [str(n).strip() for n in names]
         if not MIN_PLAYERS <= len(names) <= MAX_PLAYERS:
             raise RuleError("bad_players", "玩家人數必須介於 2～5 人。")
         names = [n or f"玩家{i + 1}" for i, n in enumerate(names)]
+        if any(len(n) > 12 for n in names):
+            raise RuleError("bad_players", "玩家名稱最多 12 個字。")
         if len(set(names)) != len(names):
             raise RuleError("dup_name", "玩家名稱不可重複。")
-        if start_power not in (0, 100):
-            raise RuleError("bad_config", "起始電力只能是 0（預設）或 100（測試配置）。")
+        if isinstance(start_power, bool) or start_power != START_POWER:
+            raise RuleError("bad_config", f"起始電力固定為 {START_POWER}。")
 
         self.id = uuid.uuid4().hex[:8]
         self.seed = seed if seed is not None else random.randrange(1 << 30)

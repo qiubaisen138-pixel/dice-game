@@ -310,6 +310,20 @@ class RuleTests(unittest.TestCase):
             self.assertEqual(game.phase, "over", seed)
             self.assertEqual(game.view()["round"], 30, seed)
 
+    def test_default_starting_power_is_100_for_every_player(self):
+        g = PowerGame(["a", "b", "c"], seed=1)
+        self.assertTrue(all(p.power == 100 for p in g.players))
+        self.assertEqual(g.config["start_power"], 100)
+
+    def test_other_starting_power_is_rejected(self):
+        for bad in (0, 50, True, "100"):
+            with self.assertRaises(RuleError):
+                PowerGame(["a", "b"], start_power=bad)
+
+    def test_player_name_length_limit(self):
+        with self.assertRaises(RuleError):
+            PowerGame(["a" * 13, "b"])
+
     def test_fixed_seed_is_reproducible(self):
         a = PowerGame(["a", "b", "c"], seed=42)
         b = PowerGame(["a", "b", "c"], seed=42)
@@ -340,6 +354,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.get_json()["error"]["code"], "bad_phase")
         self.assertIn("state", r.get_json())
+
+    def test_state_endpoint_and_unknown_game(self):
+        ok = self.client.get(f"/api/state/{self.gid}")
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.get_json()["state"]["version"], 0)
+        self.assertEqual(self.client.get("/api/state/nope").status_code, 404)
+
+    def test_new_game_rejects_bad_start_power(self):
+        r = self.client.post("/api/new", json={"players": ["甲", "乙"], "start_power": 0})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()["error"]["code"], "bad_config")
 
     def test_restart_resets_state(self):
         self.post({"type": "roll", "action_id": "c1", "expected_version": 0})

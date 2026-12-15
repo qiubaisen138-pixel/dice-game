@@ -69,3 +69,12 @@ Node.js 語法檢查只能確認模組可解析；不能證明 Three.js 場景�
 - Python 編譯檢查：`game/rules.py`、`app.py` 通過。
 - JavaScript 語法檢查：`static/js/main.js` 通過 `node --check`。
 - Windows Chrome 實機測試：未執行。
+
+
+## 2026-12-15 檔案檢查與修正後測試
+
+- `python -m unittest discover -s tests -v`（已安裝 Flask）：**37 項全部通過**，含原本無法執行的 Flask API 測試與本次新增的 5 項。
+- `python -m py_compile app.py game/rules.py tests/test_rules.py`：通過。
+- `node --check static/js/*.js`（逐檔）：6 個模組全部通過。
+- `gunicorn app:app --workers 1 --threads 8`：可啟動；`GET /`、`GET /static/vendor/three.module.js` 回 200，`POST /api/new` 可開局。
+- 未執行：Windows Chrome／WebGL 實機畫面與操作、Render 實際部署、Windows 批次檔實際執行（本環境為 Linux）。

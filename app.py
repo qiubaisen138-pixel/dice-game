@@ -1,4 +1,4 @@
-"""電力大富翁 3D：Flask 權威伺服器。
+"""發電廠 3D：Flask 權威伺服器。
 
 API
     POST /api/new            開局        {players:[...], start_power, buy_fail_skips_turn, seed?}
@@ -14,7 +14,7 @@ from collections import OrderedDict
 
 from flask import Flask, jsonify, request, send_from_directory
 
-from game.rules import PowerGame, RuleError
+from game.rules import START_POWER, PowerGame, RuleError
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"), static_url_path="/static")
@@ -54,7 +54,7 @@ def _new_game(data):
         raise RuleError("bad_config", "買不起電廠是否停回合必須是布林值。")
     return PowerGame(
         names,
-        start_power=data.get("start_power", 100),
+        start_power=data.get("start_power", START_POWER),
         buy_fail_skips_turn=buy_fail,
         seed=seed,
         allow_test_dice=TEST_MODE,
@@ -83,10 +83,12 @@ def api_new():
 
 @app.get("/api/state/<game_id>")
 def api_state(game_id):
-    entry = _games.get(game_id)
-    if not entry:
-        return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
-    return jsonify({"ok": True, "game_id": game_id, "state": entry["game"].view(), "events": []})
+    with _lock:
+        entry = _games.get(game_id)
+        if not entry:
+            return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
+        state = entry["game"].view()
+    return jsonify({"ok": True, "game_id": game_id, "state": state, "events": []})
 
 
 @app.post("/api/action/<game_id>")
@@ -125,16 +127,16 @@ def api_action(game_id):
 
 @app.post("/api/restart/<game_id>")
 def api_restart(game_id):
-    entry = _games.get(game_id)
-    if not entry:
-        return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
-    old = entry["game"]
-    names = [p.name for p in sorted(old.players, key=lambda p: p.id)]
-    try:
-        game = _new_game({"players": names, **old.config})
-    except RuleError as e:
-        return _error(e.code, e.message)
     with _lock:
+        entry = _games.get(game_id)
+        if not entry:
+            return _error("no_game", "找不到這局遊戲，請重新開局。", 404)
+        old = entry["game"]
+        names = [p.name for p in sorted(old.players, key=lambda p: p.id)]
+        try:
+            game = _new_game({"players": names, **old.config})
+        except RuleError as e:
+            return _error(e.code, e.message)
         _store(game)
     return jsonify({"ok": True, "game_id": game.id, "state": game.view(),
                     "events": game.opening_events})
@@ -144,7 +146,8 @@ if TEST_MODE:
     @app.post("/api/_test/patch/<game_id>")
     def api_test_patch(game_id):
         """僅 POWER_TEST=1 時存在：把局面調到指定情境，供驗收截圖與邊界測試使用。"""
-        entry = _games.get(game_id)
+        with _lock:
+            entry = _games.get(game_id)
         if not entry:
             return _error("no_game", "找不到這局遊戲。", 404)
         g, d = entry["game"], request.get_json(silent=True) or {}
@@ -167,5 +170,5 @@ if TEST_MODE:
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))
-    print(f"電力大富翁 3D 已啟動：http://127.0.0.1:{port}" + ("（測試模式）" if TEST_MODE else ""))
+    print(f"發電廠 3D 已啟動：http://127.0.0.1:{port}" + ("（測試模式）" if TEST_MODE else ""))
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)

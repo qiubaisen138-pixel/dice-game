@@ -163,7 +163,7 @@ $('btnStart').addEventListener('click', async () => {
   await newGame({
     players: filled,
     start_power: Number($('startPower').value),
-    buy_fail_skips_turn: $('buyFailSkip').checked,
+    buy_fail_skips_turn: false,
   });
 });
 
@@ -171,7 +171,7 @@ $('btnStart').addEventListener('click', async () => {
 function fillRules(state) {
   $('rulesNotes').innerHTML = (state ? state.rules_notes : []).map((n) => `<li>${escHtml(n)}</li>`).join('');
   $('verNote').textContent = state
-    ? `目前配置：起始電力 ${state.config.start_power}${state.config.start_power ? '（測試配置，來源未指定）' : '（與程式一致）'}；買不起電廠${state.config.buy_fail_skips_turn ? '停一回合（舊版行為）' : '不罰停（improved 版）'}。`
+    ? `目前配置：起始電力 ${state.config.start_power}；買不起電廠${state.config.buy_fail_skips_turn ? '會' : '不會'}停回合。`
     : '';
 }
 

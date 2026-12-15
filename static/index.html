@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>電力大富翁 3D｜TUE12 I 組 發電廠</title>
+  <title>發電廠</title>
   <link rel="stylesheet" href="/static/css/style.css">
   <script type="importmap">{"imports":{"three":"/static/vendor/three.module.js"}}</script>
 </head>
 <body>
 <div id="app">
   <header id="topbar">
-    <div class="brand">⚡ 電力大富翁 3D</div>
+    <div class="brand">⚡ 發電廠</div>
     <div class="info">第 <b id="roundNum">–</b> / <b id="roundTotal">30</b> 回合</div>
     <div class="info">目前：<b id="curName">–</b><span id="curPhase" class="muted"></span></div>
     <div class="tools" role="toolbar" aria-label="畫面控制">
@@ -59,21 +59,19 @@
 
 <!-- 開局設定 -->
 <dialog id="setupDlg" aria-labelledby="setupTitle">
-  <h2 id="setupTitle">⚡ 電力大富翁：開局設定</h2>
+  <h2 id="setupTitle">⚡ 發電廠：開局設定</h2>
   <p class="small">2～5 位玩家同機輪流；雙骰、30 回合，以八種電廠經營電力。此遊戲沒有隱藏資訊，因此不需要交棒遮罩。</p>
   <label>玩家人數
     <select id="playerCount"><option>2</option><option>3</option><option>4</option><option>5</option></select>
   </label>
   <div id="nameInputs"></div>
   <fieldset>
-    <legend>規則配置（來源未指定的項目）</legend>
+    <legend>規則配置</legend>
     <label>起始電力
       <select id="startPower">
-        <option value="0" selected>0（與原程式一致，預設）</option>
-        <option value="100">100（測試配置：較容易買電廠）</option>
+        <option value="100" selected>100</option>
       </select>
     </label>
-    <label class="inline"><input type="checkbox" id="buyFailSkip"> 買不起電廠也停一回合（較早版本行為）</label>
   </fieldset>
   <p id="setupErr" class="err" role="alert"></p>
   <div class="dlg-actions"><button id="btnStart" class="primary" type="button">開始遊戲</button></div>
